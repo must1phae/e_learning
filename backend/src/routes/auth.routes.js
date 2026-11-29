@@ -138,4 +138,67 @@ router.post("/login", async (req, res) => {
     }
 });
 
+function requireAuth(req, res, next) {
+    const authorization = req.get("Authorization") ?? "";
+    const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+
+    if (!match) {
+        return res.status(401).json({
+            message: "Jeton d'accès requis."
+        });
+    }
+
+    try {
+        const payload = jwt.verify(match[1], process.env.JWT_SECRET, {
+            algorithms: ["HS256"]
+        });
+
+        if (typeof payload.sub !== "string" || !/^[1-9]\d*$/.test(payload.sub)) {
+            return res.status(401).json({
+                message: "Jeton invalide."
+            });
+        }
+
+        req.userId = payload.sub;
+    } catch {
+        return res.status(401).json({
+            message: "Jeton invalide ou expiré."
+        });
+    }
+
+    next();
+}
+//recuperer le cles JWT pour acceder au profile
+router.get("/me", requireAuth, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT id, full_name, email, role, is_active
+             FROM users
+             WHERE id = $1`,
+            [req.userId]
+        );
+
+        const user = result.rows[0];
+
+        if (!user) {
+            return res.status(401).json({
+                message: "Compte introuvable."
+            });
+        }
+
+        if (!user.is_active) {
+            return res.status(403).json({
+                message: "Ce compte est désactivé."
+            });
+        }
+
+        return res.json({ user });
+    } catch (error) {
+        console.error("Erreur de lecture du profil :", error.code ?? error.name);
+
+        return res.status(500).json({
+            message: "Impossible de récupérer le profil."
+        });
+    }
+});
 module.exports = router;
