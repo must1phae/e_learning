@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'admin_users_page.dart';
+import 'api_config.dart';
+
 void main() {
   runApp(const MaterialApp(home: LoginPage()));
 }
@@ -23,7 +26,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<Map<String, dynamic>> _loadProfile(String token) async {
     final response = await http
         .get(
-          Uri.parse('http://localhost:5000/api/auth/me'),
+          Uri.parse('$apiBaseUrl/api/auth/me'),
           headers: {'Authorization': 'Bearer $token'},
         )
         .timeout(const Duration(seconds: 10));
@@ -54,7 +57,7 @@ class _LoginPageState extends State<LoginPage> {
     try {
       final response = await http
           .post(
-            Uri.parse('http://localhost:5000/api/auth/login'),
+            Uri.parse('$apiBaseUrl/api/auth/login'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'email': _email.text.trim(),
@@ -76,13 +79,23 @@ class _LoginPageState extends State<LoginPage> {
       }
 
       final token = data['token'] as String;
-final user = await _loadProfile(token);
+      final user = await _loadProfile(token);
 
-if (!mounted) return;
+      if (!mounted) return;
+      if (user['role'] == 'admin') {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => AdminUsersPage(
+              token: token,
+              currentUserId: user['id'].toString(),
+            ),
+          ),
+        );
+        return;
+      }
       final homeTitle = switch (user['role']) {
         'student' => 'Accueil étudiant',
         'teacher' => 'Espace enseignant',
-        'admin' => 'Administration',
         _ => 'Accueil',
       };
 
@@ -94,11 +107,10 @@ if (!mounted) return;
           ),
         ),
       );
-      } on FormatException catch (error) {
-  if (mounted) {
-    setState(() => _error = error.message);
-  }
-  
+    } on FormatException catch (error) {
+      if (mounted) {
+        setState(() => _error = error.message);
+      }
     } catch (_) {
       if (mounted) {
         setState(() {

@@ -6,12 +6,14 @@ const cors = require("cors");
 const authRoutes = require("./src/routes/auth.routes");
 const adminRoutes = require("./src/routes/admin.routes");
 const app = express();
-app.use(cors({ origin: "http://localhost:51538" }));
+const localWebOrigin = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
+app.use(cors({
+    origin: process.env.NODE_ENV === "production" ? false : localWebOrigin
+}));
 
 app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
-app.use(cors({ origin: "http://localhost:49779" }));
 app.get("/api/test-db", async (req, res) => {
     try {
         const result = await pool.query(
