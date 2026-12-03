@@ -5,9 +5,17 @@ import 'package:http/http.dart' as http;
 
 import 'admin_users_page.dart';
 import 'api_config.dart';
+import 'register_page.dart';
 
 void main() {
   runApp(const MaterialApp(home: LoginPage()));
+}
+
+void _logout(BuildContext context) {
+  Navigator.of(context).pushAndRemoveUntil(
+    MaterialPageRoute<void>(builder: (_) => const LoginPage()),
+    (_) => false,
+  );
 }
 
 class LoginPage extends StatefulWidget {
@@ -85,9 +93,10 @@ class _LoginPageState extends State<LoginPage> {
       if (user['role'] == 'admin') {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
-            builder: (_) => AdminUsersPage(
+            builder: (context) => AdminUsersPage(
               token: token,
               currentUserId: user['id'].toString(),
+              onLogout: () => _logout(context),
             ),
           ),
         );
@@ -101,8 +110,17 @@ class _LoginPageState extends State<LoginPage> {
 
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: Text(homeTitle)),
+          builder: (context) => Scaffold(
+            appBar: AppBar(
+              title: Text(homeTitle),
+              actions: [
+                IconButton(
+                  tooltip: 'Se déconnecter',
+                  onPressed: () => _logout(context),
+                  icon: const Icon(Icons.logout),
+                ),
+              ],
+            ),
             body: Center(child: Text('Bienvenue, ${user['full_name']} !')),
           ),
         ),
@@ -150,6 +168,16 @@ class _LoginPageState extends State<LoginPage> {
           FilledButton(
             onPressed: _loading ? null : _login,
             child: Text(_loading ? 'Connexion…' : 'Se connecter'),
+          ),
+          TextButton(
+            onPressed: _loading
+                ? null
+                : () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RegisterPage(),
+                    ),
+                  ),
+            child: const Text('Créer un compte étudiant'),
           ),
           if (_error != null)
             Padding(

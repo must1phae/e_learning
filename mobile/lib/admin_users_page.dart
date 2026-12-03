@@ -10,10 +10,12 @@ class AdminUsersPage extends StatefulWidget {
     super.key,
     required this.token,
     required this.currentUserId,
+    required this.onLogout,
   });
 
   final String token;
   final String currentUserId;
+  final VoidCallback onLogout;
 
   @override
   State<AdminUsersPage> createState() => _AdminUsersPageState();
@@ -137,7 +139,16 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Comptes utilisateurs')),
+      appBar: AppBar(
+        title: const Text('Comptes utilisateurs'),
+        actions: [
+          IconButton(
+            tooltip: 'Se déconnecter',
+            onPressed: widget.onLogout,
+            icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _users,
         builder: (context, snapshot) {
