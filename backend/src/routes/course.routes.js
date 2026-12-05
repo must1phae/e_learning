@@ -7,7 +7,8 @@ const {
     validateIdParam,
     isValidHttpUrl,
     normalizeOptionalString,
-    resolveOptionalUser
+    resolveOptionalUser,
+    fetchLessonsWithResources
 } = require("../utils/courseHelpers");
 
 const router = express.Router();
@@ -144,7 +145,8 @@ router.get("/:id", validateIdParam("id", "Identifiant de cours"), async (req, re
             }
         }
 
-        return res.status(200).json({ course });
+        const lessons = await fetchLessonsWithResources(id);
+        return res.status(200).json({ course: { ...course, lessons } });
     } catch (error) {
         console.error("Erreur de lecture du cours :", error.code ?? error.name);
         return res.status(500).json({ message: "Impossible de récupérer ce cours." });

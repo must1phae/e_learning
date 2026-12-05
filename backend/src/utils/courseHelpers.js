@@ -86,10 +86,126 @@ async function resolveOptionalUser(req) {
     return { status: "authenticated", user };
 }
 
+function parseIntInRange(value, { min, max }) {
+    if (typeof value === "number") {
+        if (!Number.isInteger(value) || value < min || value > max) {
+            return null;
+        }
+        return value;
+    }
+    if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+        const parsed = Number(value.trim());
+        if (Number.isSafeInteger(parsed) && parsed >= min && parsed <= max) {
+            return parsed;
+        }
+    }
+    return null;
+}
+
+function formatDocumentResource(doc) {
+    return {
+        id: doc.id,
+        lesson_id: doc.lesson_id,
+        title: doc.file_name,
+        type: "pdf",
+        url: doc.storage_path,
+        file_size: doc.file_size !== null ? Number(doc.file_size) : null,
+        duration_seconds: null,
+        created_at: doc.created_at
+    };
+}
+
+function formatVideoResource(video) {
+    return {
+        id: video.id,
+        lesson_id: video.lesson_id,
+        title: video.title,
+        type: "video",
+        url: video.video_url ?? video.storage_path,
+        file_size: null,
+        duration_seconds: video.duration_seconds !== null ? Number(video.duration_seconds) : null,
+        created_at: video.created_at
+    };
+}
+
+async function fetchLessonResources(lessonIds) {
+    if (!lessonIds || lessonIds.length === 0) {
+        return { docsByLesson: new Map(), videosByLesson: new Map() };
+    }
+
+    const [{ rows: docs }, { rows: videos }] = await Promise.all([
+        pool.query(
+            `SELECT id, lesson_id, file_name, storage_path, file_size, created_at
+             FROM documents
+             WHERE lesson_id = ANY($1::bigint[])
+             ORDER BY created_at ASC, id ASC`,
+            [lessonIds]
+        ),
+        pool.query(
+            `SELECT id, lesson_id, title, storage_path, video_url, duration_seconds, created_at
+             FROM videos
+             WHERE lesson_id = ANY($1::bigint[])
+             ORDER BY created_at ASC, id ASC`,
+            [lessonIds]
+        )
+    ]);
+
+    const docsByLesson = new Map();
+    for (const doc of docs) {
+        const key = String(doc.lesson_id);
+        if (!docsByLesson.has(key)) docsByLesson.set(key, []);
+        docsByLesson.get(key).push(doc);
+    }
+
+    const videosByLesson = new Map();
+    for (const video of videos) {
+        const key = String(video.lesson_id);
+        if (!videosByLesson.has(key)) videosByLesson.set(key, []);
+        videosByLesson.get(key).push(video);
+    }
+
+    return { docsByLesson, videosByLesson };
+}
+
+async function fetchLessonsWithResources(courseId) {
+    const { rows: lessons } = await pool.query(
+        `SELECT id, course_id, title, content, order_number, created_at, updated_at
+         FROM lessons
+         WHERE course_id = $1
+         ORDER BY order_number ASC, id ASC`,
+        [courseId]
+    );
+
+    const lessonIds = lessons.map((l) => l.id);
+    const { docsByLesson, videosByLesson } = await fetchLessonResources(lessonIds);
+
+    return lessons.map((lesson) => {
+        const key = String(lesson.id);
+        const documents = docsByLesson.get(key) ?? [];
+        const videos = videosByLesson.get(key) ?? [];
+        const resources = [
+            ...documents.map(formatDocumentResource),
+            ...videos.map(formatVideoResource)
+        ].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+        return {
+            ...lesson,
+            documents,
+            videos,
+            resources
+        };
+    });
+}
+
 module.exports = {
     isValidBigIntId,
     validateIdParam,
     isValidHttpUrl,
     normalizeOptionalString,
-    resolveOptionalUser
+    resolveOptionalUser,
+    parseIntInRange,
+    formatDocumentResource,
+    formatVideoResource,
+    fetchLessonResources,
+    fetchLessonsWithResources
 };

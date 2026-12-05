@@ -6,6 +6,7 @@ const cors = require("cors");
 const authRoutes = require("./src/routes/auth.routes");
 const adminRoutes = require("./src/routes/admin.routes");
 const courseRoutes = require("./src/routes/course.routes");
+const lessonRoutes = require("./src/routes/lesson.routes");
 const app = express();
 const localWebOrigin = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
 app.use(cors({
@@ -16,6 +17,7 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/courses", courseRoutes);
+app.use("/api", lessonRoutes);
 app.get("/api/test-db", async (req, res) => {
     try {
         const result = await pool.query(
