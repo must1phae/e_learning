@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'admin_users_page.dart';
 import 'api_config.dart';
 import 'register_page.dart';
+import 'teacher/teacher_courses_page.dart';
 
 void main() {
   runApp(const MaterialApp(home: LoginPage()));
@@ -102,9 +103,20 @@ class _LoginPageState extends State<LoginPage> {
         );
         return;
       }
+      if (user['role'] == 'teacher') {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (context) => TeacherCoursesPage(
+              token: token,
+              teacherName: user['full_name']?.toString() ?? 'Enseignant',
+              onLogout: () => _logout(context),
+            ),
+          ),
+        );
+        return;
+      }
       final homeTitle = switch (user['role']) {
         'student' => 'Accueil étudiant',
-        'teacher' => 'Espace enseignant',
         _ => 'Accueil',
       };
 
