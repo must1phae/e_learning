@@ -5,6 +5,7 @@ const pool = require("./src/config/database");
 const cors = require("cors");
 const authRoutes = require("./src/routes/auth.routes");
 const adminRoutes = require("./src/routes/admin.routes");
+const courseRoutes = require("./src/routes/course.routes");
 const app = express();
 const localWebOrigin = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
 app.use(cors({
@@ -14,6 +15,7 @@ app.use(cors({
 app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/courses", courseRoutes);
 app.get("/api/test-db", async (req, res) => {
     try {
         const result = await pool.query(
@@ -36,6 +38,11 @@ app.get("/api/test-db", async (req, res) => {
     }
 });
 
-app.listen(process.env.PORT || 5000, () => {
-    console.log("Serveur démarré sur le port 5000");
-});
+const port = process.env.PORT || 5000;
+if (require.main === module) {
+    app.listen(port, () => {
+        console.log(`Serveur démarré sur le port ${port}`);
+    });
+}
+
+module.exports = app;
