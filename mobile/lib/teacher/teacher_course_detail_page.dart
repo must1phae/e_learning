@@ -52,7 +52,9 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _togglePublish(TeacherCourse course) async {
@@ -82,10 +84,8 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
   Future<void> _editCourse(TeacherCourse course) async {
     final updated = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => TeacherCourseFormPage(
-          service: widget.service,
-          course: course,
-        ),
+        builder: (_) =>
+            TeacherCourseFormPage(service: widget.service, course: course),
       ),
     );
     if (updated == true) {
@@ -123,11 +123,9 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
 
   Future<void> _openLessonDialog({TeacherLesson? lesson}) async {
     final formKey = GlobalKey<FormState>();
-    final titleCtrl = TextEditingController(text: lesson?.title ?? '');
-    final contentCtrl = TextEditingController(text: lesson?.content ?? '');
-    final orderCtrl = TextEditingController(
-      text: lesson != null ? lesson.orderNumber.toString() : '',
-    );
+    var title = '';
+    var content = '';
+    int? orderNumber;
 
     final result = await showDialog<bool>(
       context: context,
@@ -140,7 +138,8 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextFormField(
-                  controller: titleCtrl,
+                  initialValue: lesson?.title,
+                  onSaved: (value) => title = value?.trim() ?? '',
                   maxLength: 150,
                   decoration: const InputDecoration(
                     labelText: 'Titre de la leçon *',
@@ -155,7 +154,8 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: contentCtrl,
+                  initialValue: lesson?.content,
+                  onSaved: (value) => content = value?.trim() ?? '',
                   maxLines: 3,
                   decoration: const InputDecoration(
                     labelText: 'Contenu / Résumé',
@@ -164,7 +164,9 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: orderCtrl,
+                  initialValue: lesson?.orderNumber.toString(),
+                  onSaved: (value) =>
+                      orderNumber = int.tryParse(value?.trim() ?? ''),
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Numéro d’ordre (optionnel)',
@@ -193,6 +195,7 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
           FilledButton(
             onPressed: () {
               if (formKey.currentState!.validate()) {
+                formKey.currentState!.save();
                 Navigator.pop(context, true);
               }
             },
@@ -202,21 +205,7 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
       ),
     );
 
-    if (result != true || !mounted) {
-      titleCtrl.dispose();
-      contentCtrl.dispose();
-      orderCtrl.dispose();
-      return;
-    }
-
-    final title = titleCtrl.text.trim();
-    final content = contentCtrl.text.trim();
-    final orderText = orderCtrl.text.trim();
-    final orderNumber = orderText.isEmpty ? null : int.parse(orderText);
-
-    titleCtrl.dispose();
-    contentCtrl.dispose();
-    orderCtrl.dispose();
+    if (result != true || !mounted) return;
 
     setState(() => _busy = true);
     try {
@@ -278,9 +267,9 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
 
   Future<void> _openAddResourceDialog(TeacherLesson lesson) async {
     final formKey = GlobalKey<FormState>();
-    final titleCtrl = TextEditingController();
-    final urlCtrl = TextEditingController();
-    final durationCtrl = TextEditingController();
+    var title = '';
+    var url = '';
+    int? durationSeconds;
     var selectedType = 'pdf';
 
     final confirmed = await showDialog<bool>(
@@ -301,7 +290,10 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
                       border: OutlineInputBorder(),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'pdf', child: Text('Document PDF')),
+                      DropdownMenuItem(
+                        value: 'pdf',
+                        child: Text('Document PDF'),
+                      ),
                       DropdownMenuItem(value: 'video', child: Text('Vidéo')),
                     ],
                     onChanged: (value) {
@@ -312,7 +304,7 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
-                    controller: titleCtrl,
+                    onSaved: (value) => title = value?.trim() ?? '',
                     decoration: InputDecoration(
                       labelText: selectedType == 'pdf'
                           ? 'Titre du document PDF *'
@@ -331,7 +323,7 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
-                    controller: urlCtrl,
+                    onSaved: (value) => url = value?.trim() ?? '',
                     keyboardType: TextInputType.url,
                     decoration: InputDecoration(
                       labelText: selectedType == 'pdf'
@@ -355,7 +347,8 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
                   if (selectedType == 'video') ...[
                     const SizedBox(height: 12),
                     TextFormField(
-                      controller: durationCtrl,
+                      onSaved: (value) =>
+                          durationSeconds = int.tryParse(value?.trim() ?? ''),
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
                         labelText: 'Durée en secondes (optionnel)',
@@ -384,6 +377,7 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
             FilledButton(
               onPressed: () {
                 if (formKey.currentState!.validate()) {
+                  formKey.currentState!.save();
                   Navigator.pop(context, true);
                 }
               },
@@ -394,24 +388,7 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
       ),
     );
 
-    if (confirmed != true || !mounted) {
-      titleCtrl.dispose();
-      urlCtrl.dispose();
-      durationCtrl.dispose();
-      return;
-    }
-
-    final title = titleCtrl.text.trim();
-    final url = urlCtrl.text.trim();
-    final durationText = durationCtrl.text.trim();
-    final durationSeconds =
-        selectedType == 'video' && durationText.isNotEmpty
-        ? int.parse(durationText)
-        : null;
-
-    titleCtrl.dispose();
-    urlCtrl.dispose();
-    durationCtrl.dispose();
+    if (confirmed != true || !mounted) return;
 
     setState(() => _busy = true);
     try {
@@ -420,7 +397,7 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
         title: title,
         type: selectedType,
         url: url,
-        durationSeconds: durationSeconds,
+        durationSeconds: selectedType == 'video' ? durationSeconds : null,
       );
       _changed = true;
       _refresh();
@@ -584,9 +561,7 @@ class _TeacherCourseDetailPageState extends State<TeacherCourseDetailPage> {
                               Expanded(
                                 child: Text(
                                   course.title,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleLarge,
+                                  style: Theme.of(context).textTheme.titleLarge,
                                 ),
                               ),
                               Chip(label: Text(statusLabel)),

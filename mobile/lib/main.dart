@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'admin_users_page.dart';
 import 'api_config.dart';
 import 'register_page.dart';
+import 'student_courses_page.dart';
 import 'teacher/teacher_courses_page.dart';
 
 void main() {
@@ -115,16 +116,21 @@ class _LoginPageState extends State<LoginPage> {
         );
         return;
       }
-      final homeTitle = switch (user['role']) {
-        'student' => 'Accueil étudiant',
-        _ => 'Accueil',
-      };
+      if (user['role'] == 'student') {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (context) =>
+                StudentCoursesPage(onLogout: () => _logout(context)),
+          ),
+        );
+        return;
+      }
 
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           builder: (context) => Scaffold(
             appBar: AppBar(
-              title: Text(homeTitle),
+              title: const Text('Accueil'),
               actions: [
                 IconButton(
                   tooltip: 'Se déconnecter',

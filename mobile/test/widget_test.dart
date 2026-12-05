@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 
 import 'package:mobile/main.dart';
 import 'package:mobile/services/teacher_course_service.dart';
+import 'package:mobile/student_courses_page.dart';
 import 'package:mobile/teacher/teacher_course_detail_page.dart';
 import 'package:mobile/teacher/teacher_course_form_page.dart';
 import 'package:mobile/teacher/teacher_courses_page.dart';
@@ -20,6 +21,63 @@ http.Response _jsonResponse(Object body, int statusCode) {
 }
 
 void main() {
+  testWidgets(
+    'Student opens the selected course and returns to the catalogue',
+    (WidgetTester tester) async {
+      final requests = <String>[];
+      final client = MockClient((request) async {
+        requests.add(request.url.path);
+        const flutter = {
+          'id': '10',
+          'title': 'Flutter',
+          'teacher_name': 'Mustapha',
+          'lesson_count': 1,
+        };
+        switch (request.url.path) {
+          case '/api/courses':
+            return _jsonResponse({
+              'courses': [
+                {'id': '9', 'title': 'SQL', 'lesson_count': 0},
+                flutter,
+              ],
+            }, 200);
+          case '/api/courses/10':
+            return _jsonResponse({
+              'course': {
+                ...flutter,
+                'description': 'Construire une application mobile',
+                'lessons': [
+                  {'id': '50', 'title': 'Les widgets', 'order_number': 1},
+                ],
+              },
+            }, 200);
+          default:
+            fail('Unexpected request: ${request.url.path}');
+        }
+      });
+
+      await http.runWithClient(() async {
+        await tester.pumpWidget(
+          MaterialApp(home: StudentCoursesPage(onLogout: () {})),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Flutter'));
+        await tester.pumpAndSettle();
+        expect(find.text('Flutter'), findsOneWidget);
+        expect(find.text('Mustapha'), findsOneWidget);
+        expect(find.text('Construire une application mobile'), findsOneWidget);
+        expect(find.text('1. Les widgets'), findsOneWidget);
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('Catalogue des cours'), findsOneWidget);
+        expect(find.text('SQL'), findsOneWidget);
+        expect(requests, ['/api/courses', '/api/courses/10']);
+      }, () => client);
+    },
+  );
+
   testWidgets('LoginPage renders email, password and register button', (
     WidgetTester tester,
   ) async {
@@ -238,6 +296,17 @@ void main() {
       expect(find.text('Leçon 1 · Modèle relationnel'), findsOneWidget);
       expect(find.text('Support SQL.pdf'), findsOneWidget);
       expect(find.text('Vidéo jointures'), findsOneWidget);
+
+      for (final label in ['Ajouter une leçon', 'PDF / Vidéo']) {
+        final button = find.text(label);
+        await tester.scrollUntilVisible(button, 100);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField).first, 'Essai');
+        await tester.tap(find.text('Annuler'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
     },
   );
 }
